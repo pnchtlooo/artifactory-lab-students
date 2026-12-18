@@ -27,6 +27,8 @@ services:
       JF_SHARED_DATABASE_URL: jdbc:postgresql://postgres:5432/artifactory
       JF_SHARED_DATABASE_USERNAME: artifactory
       JF_SHARED_DATABASE_PASSWORD: password
+      JF_SHARED_SECURITY_JOINKEY: 3573a1ae1f9e53f9ba7eb7666343c90fff0fd5820fd0f58c5acd857ebe09662f
+      JF_JFCONNECT_ENABLED: "false"
     ports:
       - "8081:8081"   # Artifactory API
       - "8082:8082"   # веб-интерфейс (router)
