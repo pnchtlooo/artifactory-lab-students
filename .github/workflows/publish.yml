@@ -1,0 +1,49 @@
+name: publish
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Подготовить приложение
+        run: |
+          mkdir myapp
+          echo "print('hello from CI')" > myapp/main.py
+          echo "${{ github.run_number }}" > myapp/VERSION
+
+      - name: Упаковать артефакт
+        # 1. ВПИШИТЕ команду упаковки myapp в myapp-<номер>.tar.gz:
+        run: |
+          tar -czf "myapp-$GITHUB_RUN_NUMBER.tar.gz" -C myapp .
+          tar -tzf "myapp-$GITHUB_RUN_NUMBER.tar.gz"
+
+      - name: Опубликовать в Artifactory
+        env:
+          ART_URL: ${{ secrets.ART_URL }}
+          ART_USER: ${{ secrets.ART_USER }}
+          ART_PASSWORD: ${{ secrets.ART_PASSWORD }}
+        run: |
+          if [ -z "$ART_URL" ]; then
+            echo "Публикация пропущена: адрес доступного стенда не настроен"
+            exit 0
+          fi
+
+          : "${ART_USER:?Добавь секрет ART_USER}"
+          : "${ART_PASSWORD:?Добавь секрет ART_PASSWORD}"
+
+          archive="myapp-$GITHUB_RUN_NUMBER.tar.gz"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -u "$ART_USER:$ART_PASSWORD" \
+            -T "$archive" \
+            "$ART_URL/myapp-local/myapp/$GITHUB_RUN_NUMBER/$archive")
+
+          if [ "$code" != "201" ]; then
+            echo "Публикация не удалась: HTTP $code"
+            exit 1
+          fi
+          echo "Опубликовано: HTTP $code"

@@ -18,18 +18,32 @@ jobs:
 
       - name: Упаковать артефакт
         # 1. ВПИШИТЕ команду упаковки myapp в myapp-<номер>.tar.gz:
-        run: ____
+        run: |
+          tar -czf "myapp-$GITHUB_RUN_NUMBER.tar.gz" -C myapp .
+          tar -tzf "myapp-$GITHUB_RUN_NUMBER.tar.gz"
 
       - name: Опубликовать в Artifactory
+        env:
+          ART_URL: ${{ secrets.ART_URL }}
+          ART_USER: ${{ secrets.ART_USER }}
+          ART_PASSWORD: ${{ secrets.ART_PASSWORD }}
         run: |
-          # 2. ВПИШИТЕ флаг curl для загрузки файла:
-          CODE=$(curl -s -o /dev/null -w "%{http_code}" \
-            -u "${{ secrets.ART_USER }}:${{ secrets.ART_PASSWORD }}" \
-            ____ myapp-${{ github.run_number }}.tar.gz \
-            "${{ secrets.ART_URL }}/myapp-local/myapp/${{ github.run_number }}/myapp-${{ github.run_number }}.tar.gz")
-          # 4. ВПИШИТЕ код успешной загрузки:
-          if [ "$CODE" != "____" ]; then
-            echo "Публикация не удалась: HTTP $CODE"
+          if [ -z "$ART_URL" ]; then
+            echo "Публикация пропущена: адрес доступного стенда не настроен"
+            exit 0
+          fi
+
+          : "${ART_USER:?Добавь секрет ART_USER}"
+          : "${ART_PASSWORD:?Добавь секрет ART_PASSWORD}"
+
+          archive="myapp-$GITHUB_RUN_NUMBER.tar.gz"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -u "$ART_USER:$ART_PASSWORD" \
+            -T "$archive" \
+            "$ART_URL/myapp-local/myapp/$GITHUB_RUN_NUMBER/$archive")
+
+          if [ "$code" != "201" ]; then
+            echo "Публикация не удалась: HTTP $code"
             exit 1
           fi
-          echo "Опубликовано, код $CODE"
+          echo "Опубликовано: HTTP $code"
